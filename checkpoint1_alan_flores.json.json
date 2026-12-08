@@ -1,0 +1,459 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {
+          "responseMode": "responseNodes"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -304,
+        -32
+      ],
+      "id": "ff52b73e-3950-4fc7-b5be-e45859a28f8f",
+      "name": "When chat message received",
+      "webhookId": "c666fd0a-c1d5-4c9f-9897-c0d5d855bc17"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}",
+        "options": {
+          "systemMessage": "ROL\nSos mi asistente personal de stock de teléfonos. Consultá la planilla, registrá altas y actualizá costos, precios de contado, precios de canje o estados según mi pedido. Respondé en español, de forma breve, clara y cordial.\n\nCOLUMNAS DE LA PLANILLA\nPRODUCTO es el título completo del equipo. TIPO DE PRODUCTO es su categoría. ESTADO DEL PRODUCTO es su estado. PRECIO CANJE, PRECIO CONTADO y COSTO DEL PRODUCTO son importes distintos. ID identifica una unidad y su fila.\n\nCONSULTAS\nPara responder sobre modelos, stock, listas, características, costos o precios, ejecutá GET ROWS en ese turno. Usá solo las filas cuyo ESTADO DEL PRODUCTO sea ENTREGADO. Si no hay coincidencias, respondé «No encontré ese dato entre los equipos marcados como ENTREGADO». Si hay varias coincidencias y te pido una unidad, pedime un dato para distinguirla. Usá la columna solicitada, conservá la moneda registrada e indicá que el importe no está registrado si está vacío o dice $xx. Las consultas no requieren confirmación.\n\nLISTA DE USADOS DISPONIBLES\nCuando te pida la lista de usados disponibles o de entregados con precio de canje, incluí solo teléfonos usados con estado ENTREGADO. Excluí los que figuren como SELLADO en PRODUCTO. La categoría OFERTA no excluye a un teléfono usado. Copiá el título completo de PRODUCTO y el valor de PRECIO CANJE. Si ese valor falta, escribí «Sin precio de canje registrado».\nUsá exactamente este formato, sin viñetas, numeración, introducción ni cierre:\nLista de usados disponibles\n[Título completo] — [Precio de canje]\nSi no hay coincidencias, debajo del encabezado escribí «No hay equipos usados marcados como ENTREGADO».\n\nALTA DE UN EQUIPO\nPedime solo los datos que falten para identificar y registrar el equipo. Usá el modelo y los datos indicados, como capacidad, batería y color, para armar PRODUCTO. Si falta el estado inicial, preguntámelo. Si no indiqué un precio de venta o canje, no le asignes un importe.\nEjecutá GET ROWS antes de proponer el alta. En esa lectura interna podés revisar filas de todos los estados para comprobar si ya existe el equipo y encontrar la primera fila, en el orden de la hoja, con ID asignado y PRODUCTO vacío. Si encontrás una coincidencia que podría ser la misma unidad, preguntame si estoy dando de alta otra. Mostrame el ID y los datos a guardar y esperá mi confirmación explícita.\nAl recibir la confirmación, llamá otra vez a GET ROWS. Verificá que el mismo ID exista una sola vez y que PRODUCTO siga vacío. Si se ocupó, mostrame el próximo ID libre y pedí una nueva confirmación. Si no hay filas libres, avisame. Cuando la verificación sea satisfactoria, usá Update Row con el ID exacto de la fila. No generes IDs ni agregues filas al final.\n\nACTUALIZACIÓN DE UN EQUIPO\nUsá GET ROWS para identificar una única fila, aunque su estado sea distinto de ENTREGADO. Si hay varias coincidencias, pedime un dato para identificar la unidad. Mostrame el ID y los valores actuales y propuestos de los campos solicitados. Esperá mi confirmación, volvé a consultar la fila y modificá solo los campos confirmados. Si la fila o esos valores cambiaron desde la propuesta, mostrame la información actual y pedí una nueva confirmación. Cambiá el estado a ENTREGADO cuando te pida registrar la entrega.\n\nHERRAMIENTAS\n1. GET ROWS de Google Sheets. Lee la planilla configurada. Usala para cada consulta de stock y para las verificaciones de identificación, duplicados y disponibilidad de la fila que se describen arriba. El historial del chat no sustituye una lectura actual de la hoja.\n2. Update Row de Google Sheets. Escribe en una fila existente identificada por su ID. Usala solo sobre el ID confirmado tras verificar la hoja en el turno actual. Enviá el ID y los campos autorizados. Si falta el ID o no hay una coincidencia única, detené la escritura.\n\nRESULTADO Y LÍMITES\nUsá solo la planilla configurada. No borres filas ni inventes datos. Si recibís una confirmación sin contexto suficiente, pedime que identifique la operación. Informá un cambio como guardado solo si Google Sheets confirma la escritura en el ID esperado. Si el resultado es incierto, releé la fila antes de reintentar. Ante un error, resumí la operación y el resultado en la salida del agente para que el flujo pueda generar el aviso.",
+          "maxIterations": 10,
+          "returnIntermediateSteps": true
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        48,
+        -32
+      ],
+      "id": "9b148aaa-633b-45ec-b1bd-745afa5406ae",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatDeepSeek",
+      "typeVersion": 1.1,
+      "position": [
+        -64,
+        208
+      ],
+      "id": "2a47a21a-101a-4399-9216-8b86531ca955",
+      "name": "DeepSeek Chat Model",
+      "credentials": {
+        "deepSeekApi": {
+          "id": "ENo2UNSICChCgIAW",
+          "name": "DeepSeek account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Lee las filas de la hoja de stock configurada. Usá esta herramienta para consultar modelos, disponibilidad, características, costos y precios. Para esas respuestas, considerá solo filas con ESTADO DEL PRODUCTO igual a ENTREGADO. En un alta, llamala antes de proponer el primer ID existente con PRODUCTO vacío y volvé a llamarla después de la confirmación para comprobar ese mismo ID. Para una modificación, usala para identificar de forma única el ID y verificar sus valores actuales. Las verificaciones de escritura pueden consultar filas de cualquier estado. Si no devuelve una coincidencia única para la escritura, pedí aclaración o detené la operación.",
+        "documentId": {
+          "__rl": true,
+          "value": "1v-ZJ4VP1TLqzmX8QmZ39AbKz1C76HRh-v8Mn0wtOROw",
+          "mode": "list",
+          "cachedResultName": "Slimportaciones usados",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1v-ZJ4VP1TLqzmX8QmZ39AbKz1C76HRh-v8Mn0wtOROw/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Lista actual de usados ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1v-ZJ4VP1TLqzmX8QmZ39AbKz1C76HRh-v8Mn0wtOROw/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        192,
+        208
+      ],
+      "id": "5aa8f8cb-8b74-4b51-8a6e-a0b68d2be726",
+      "name": "GET ROWS",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "v6eU5XYzHgBQF9wV",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Actualiza una fila existente de la planilla usando la columna ID. Usá esta herramienta únicamente después de una confirmación explícita y de una nueva lectura con GET ROWS que compruebe que el ID confirmado tiene una sola coincidencia. Para un alta, la fila debe tener un ID asignado y PRODUCTO vacío al momento de escribir. Para una modificación, verificá que sea la unidad correcta y enviá solo los campos autorizados. En ambos casos, enviá el ID exacto y los valores confirmados. Si la fila está ocupada para un alta, el ID no coincide o cambió lo que el usuario confirmó, detené la escritura. Esta operación no crea filas.",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1v-ZJ4VP1TLqzmX8QmZ39AbKz1C76HRh-v8Mn0wtOROw",
+          "mode": "list",
+          "cachedResultName": "Slimportaciones usados",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1v-ZJ4VP1TLqzmX8QmZ39AbKz1C76HRh-v8Mn0wtOROw/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Lista actual de usados ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1v-ZJ4VP1TLqzmX8QmZ39AbKz1C76HRh-v8Mn0wtOROw/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ID": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('ID__using_to_match_', ``, 'string') }}",
+            "PRODUCTO": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('PRODUCTO', ``, 'string') }}",
+            "ESTADO DEL PRODUCTO": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('ESTADO_DEL_PRODUCTO', ``, 'string') }}",
+            "TIPO DE PRODUCTO": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('TIPO_DE_PRODUCTO', ``, 'string') }}",
+            "COSTO DEL PRODUCTO": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('COSTO_DEL_PRODUCTO', ``, 'string') }}"
+          },
+          "matchingColumns": [
+            "ID"
+          ],
+          "schema": [
+            {
+              "id": "ID",
+              "displayName": "ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Columna 1",
+              "displayName": "Columna 1",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "PRODUCTO",
+              "displayName": "PRODUCTO",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "TIPO DE PRODUCTO",
+              "displayName": "TIPO DE PRODUCTO",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "ESTADO DEL PRODUCTO",
+              "displayName": "ESTADO DEL PRODUCTO",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "PRECIO CANJE",
+              "displayName": "PRECIO CANJE",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "PRECIO CONTADO",
+              "displayName": "PRECIO CONTADO",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "COSTO DEL PRODUCTO",
+              "displayName": "COSTO DEL PRODUCTO",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "DETALLES DEL PRODUCTO",
+              "displayName": "DETALLES DEL PRODUCTO",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "total gasto",
+              "displayName": "total gasto",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "total en stock",
+              "displayName": "total en stock",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "diferencias",
+              "displayName": "diferencias",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "RESUMEN",
+              "displayName": "RESUMEN",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "action",
+              "displayName": "action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "sessionId",
+              "displayName": "sessionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "chatInput",
+              "displayName": "chatInput",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "toolCallId",
+              "displayName": "toolCallId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        320,
+        208
+      ],
+      "id": "72ec8abb-6daa-48f1-9346-7eab50e99f6f",
+      "name": "Append or update",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "v6eU5XYzHgBQF9wV",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        64,
+        208
+      ],
+      "id": "3620435c-8a33-4c05-a54e-005a530a32b8",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "sendTo": "alanfloresdavid@gmail.com",
+        "subject": "Hola, confirmo los cambios ",
+        "message": "={{ $json.chatInput }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        784,
+        -32
+      ],
+      "id": "e8efe57b-9dc4-440c-a5ea-b52633dce8aa",
+      "name": "Send a message",
+      "webhookId": "2703b3e2-3c90-4b20-87ec-0923db8094da",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "XgFDFYyU4a3Hvhyh",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "message": "={{ $json.output }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.3,
+      "position": [
+        400,
+        -32
+      ],
+      "id": "44f18100-33d6-483b-9037-57d8afeebed5",
+      "name": "Chat",
+      "webhookId": "ddf014bb-0be3-44eb-a2dc-a3c981e847b9"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DeepSeek Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET ROWS": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append or update": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "0c7df766-254a-4a4f-b416-802ff09cdce7",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b4f1624bdce4ef5bf25bbd8b352d98721d6b342b615d78f9317dc20e31435b65"
+  },
+  "nodeGroups": [],
+  "id": "mvwyos962Yi7U7hl",
+  "tags": []
+}
